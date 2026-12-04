@@ -1,0 +1,82 @@
+/* Zeredia responsive layer.
+   The app is styled with inline styles, so these rules use !important and
+   attribute selectors (e.g. [style*="repeat(4"]) to override them at
+   smaller screen sizes. Desktop (>1100px) is unchanged. */
+
+html, body { max-width: 100%; overflow-x: hidden; }
+#root { height: 100vh; height: 100dvh; }
+.zr-app { height: 100vh; height: 100dvh; }
+.zr-main { min-width: 0; }
+.zr-page { min-width: 0; -webkit-overflow-scrolling: touch; }
+.zr-menu-btn, .zr-overlay { display: none; }
+
+/* ---------- Tablet & small laptop (<= 1100px) ---------- */
+@media (max-width: 1100px) {
+  .zr-page [style*="repeat(5"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .zr-page [style*="repeat(4"],
+  .zr-page [style*="repeat(3"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* ---------- Mobile / tablet portrait (<= 900px) ---------- */
+@media (max-width: 900px) {
+  /* Sidebar becomes a slide-out drawer */
+  .zr-sidebar {
+    position: fixed !important; top: 0; left: 0; bottom: 0;
+    width: 260px !important; max-width: 82vw;
+    z-index: 1100; transform: translateX(-100%);
+    transition: transform .22s ease; box-shadow: none;
+  }
+  .zr-sidebar[data-open="true"] { transform: translateX(0); box-shadow: 0 0 40px rgba(17,24,39,.25); }
+  .zr-overlay {
+    display: block; position: fixed; inset: 0; z-index: 1050;
+    background: rgba(17,24,39,.45); opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .zr-overlay[data-open="true"] { opacity: 1; pointer-events: auto; }
+  .zr-menu-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 36px; height: 36px; flex-shrink: 0; border-radius: 8px;
+    border: 1px solid #E5E7EB; background: #fff; color: #111827; cursor: pointer;
+  }
+
+  /* Top bar & page spacing */
+  .zr-topbar { padding: 0 12px !important; gap: 8px !important; }
+  .zr-topbar-info { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zr-page { padding: 14px !important; }
+
+  /* Page headers / filter rows wrap instead of overflowing */
+  .zr-page [style*="display: flex"] { flex-wrap: wrap; }
+  .zr-page [style*="justify-content: space-between"] { row-gap: 10px; }
+  .zr-page select, .zr-page input:not([type="checkbox"]):not([type="radio"]) { max-width: 100%; min-width: 0; }
+  .zr-page [style*="justify-content: flex-end"] { justify-content: flex-start !important; }
+
+  /* Stat-card & content grids: 2 columns, then 1 */
+  .zr-page [style*="grid-template-columns: 1fr 1fr"],
+  .zr-page [style*="grid-template-columns: 2fr"],
+  .zr-page [style*="grid-template-columns: 3fr"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .zr-page [style*="repeat(auto-fill"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)) !important; }
+
+  /* Tables scroll sideways inside their card */
+  .zr-page table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+
+  /* Cards */
+  .zr-page [style*="border-radius: 12px"][style*="padding: 20px"] { padding: 14px !important; }
+
+  /* Modals */
+  [style*="z-index: 1000"][style*="position: fixed"] { padding: 8px !important; align-items: flex-end !important; }
+  [style*="max-height: 90vh"] { max-height: 92vh !important; max-height: 92dvh !important; padding: 18px !important; border-radius: 16px 16px 12px 12px !important; }
+}
+
+/* ---------- Phones (<= 600px) ---------- */
+@media (max-width: 600px) {
+  .zr-page [style*="repeat(5"],
+  .zr-page [style*="repeat(4"],
+  .zr-page [style*="repeat(3"],
+  .zr-page [style*="repeat(2"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .zr-page [style*="font-size: 22px"] { font-size: 19px !important; }
+  .zr-topbar-role { display: none; }
+  /* Filter controls fill the row */
+  .zr-page select, .zr-page input[type="date"], .zr-page input[type="month"], .zr-page input[type="search"], .zr-page input[type="text"][style*="width: 1"] { width: 100% !important; flex: 1 1 100%; }
+  .zr-page [style*="display: flex"] > button { flex: 0 0 auto; }
+  /* Fixed-width inline blocks shouldn't force sideways scroll */
+  .zr-page [style*="min-width: 2"], .zr-page [style*="min-width: 3"] { min-width: 0 !important; }
+}

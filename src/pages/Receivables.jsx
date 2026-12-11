@@ -59,14 +59,15 @@ export default function Receivables({ pays = [], tens = [], rooms = [], properti
     } catch {
       // Backend may return summary or allow client display of precomputed record fields
       setSummary(null);
+      setSummaryError("Could not load summary figures.");
     } finally {
       setLoadingSummary(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchSummary();
-  }, [fetchSummary]);
+  // NOTE: the unfiltered summary is no longer fetched on mount. Its snake_case
+  // fields are never read below (the cards use the range total or row-based
+  // fallbacks), and it forced a full all-time scan on every page open.
 
   // Total Collected for the selected date range, by the date the money was
   // RECEIVED (payment date) rather than the invoice's due date. Calculated by
@@ -74,6 +75,11 @@ export default function Receivables({ pays = [], tens = [], rooms = [], properti
   // fetched for, so a stale answer is never shown against a different range.
   const [rangeCollected, setRangeCollected] = useState(null);
   const [rangeFailed, setRangeFailed] = useState(false);
+  // Re-fetch only when the money actually changes, not on every `pays` array
+  // replacement (each refresh creates a new array even if nothing changed).
+  const payFingerprint = pays.reduce(
+    (a, p) => a + (Number(p.approvedCollected) || 0) + (p.transactions?.length || 0), 0
+  );
   useEffect(() => {
     if (!fromF && !toF) { setRangeCollected(null); return; }
     let cancelled = false;
@@ -89,7 +95,7 @@ export default function Receivables({ pays = [], tens = [], rooms = [], properti
       })
       .catch(() => { if (!cancelled) { setRangeCollected(null); setRangeFailed(true); } });
     return () => { cancelled = true; };
-  }, [fromF, toF, pays, customIncome]);
+  }, [fromF, toF, payFingerprint, customIncome.length]);
 
   // Options driven by backend metadata
   const typeOptions = [

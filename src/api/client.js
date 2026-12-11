@@ -20,6 +20,24 @@ const MAX_PAGES = 200;
 // How many follow-up pages are requested at the same time.
 const PAGE_CONCURRENCY = 4;
 
+// One refresh at a time: with refresh-token rotation + blacklisting, two
+// parallel refreshes with the same token would make the second one fail.
+let refreshPromise = null;
+const refreshAccessToken = () => {
+  if (!refreshPromise) {
+    const refresh = localStorage.getItem('zeredia_refresh');
+    refreshPromise = axios
+      .post(`${BASE_URL}/api/v1/auth/refresh/`, { refresh }, { timeout: 30000 })
+      .then(r => {
+        localStorage.setItem('zeredia_token', r.data.access);
+        if (r.data.refresh) localStorage.setItem('zeredia_refresh', r.data.refresh);
+        return r.data.access;
+      })
+      .finally(() => { refreshPromise = null; });
+  }
+  return refreshPromise;
+};
+
 client.interceptors.response.use(
   async res => {
     // Normalize DRF-style paginated responses so callers always get a plain array.
@@ -110,8 +128,26 @@ client.interceptors.response.use(
     }
     return res;
   },
-  err => {
-    if (err.response?.status === 401) {
+  async err => {
+    const original = err.config;
+    const status = err.response?.status;
+    const url = original?.url || '';
+    const isAuthCall = url.includes('/v1/auth/login/') || url.includes('/v1/auth/refresh/');
+
+    // Silent token refresh: on 401, swap the refresh token for a new access
+    // token and retry the request once. Only log out if that also fails.
+    if (status === 401 && original && !original._retried && !isAuthCall && localStorage.getItem('zeredia_refresh')) {
+      original._retried = true;
+      try {
+        const newAccess = await refreshAccessToken();
+        original.headers = { ...(original.headers || {}), Authorization: `Bearer ${newAccess}` };
+        return client(original);
+      } catch {
+        // fall through to logout below
+      }
+    }
+
+    if (status === 401 && !isAuthCall) {
       localStorage.removeItem('zeredia_token');
       localStorage.removeItem('zeredia_refresh');
       localStorage.removeItem('zeredia_user');

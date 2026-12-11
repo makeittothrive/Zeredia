@@ -428,7 +428,9 @@ export default function App() {
       // the Tenants page keeps the pre-payment balance and blocks check-out with
       // "unpaid invoices" until a full page refresh. Rooms are refreshed as well
       // since their occupancy/dues summary derives from the same payments.
-      loadResources(['payments', 'tenants', 'rooms'], true);
+      // The recorded row is already merged into `pays` above, so don't re-download every
+      // payment page (that was the heavy request that froze Receivables).
+      loadResources(['tenants', 'rooms'], true).catch(() => {});
     } catch (err) {
       setActionError(err?.response?.data?.message || "Failed to record payment transaction.");
       throw err;

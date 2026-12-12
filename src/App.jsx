@@ -59,6 +59,8 @@ function DataBoundary({ required = [], refresh = [], loadedKeys, loadResources, 
   }, []);
 
   const missing = required.filter(k => !loadedKeys.has(k));
+  // Callers pass a fresh array every render; compare by content so the load effect doesn't re-run each render.
+  const requiredKey = required.join(',');
 
   useEffect(() => {
     let isMounted = true;
@@ -74,7 +76,7 @@ function DataBoundary({ required = [], refresh = [], loadedKeys, loadResources, 
         });
     }
     return () => { isMounted = false; };
-  }, [required, missing.length, loadResources, name]);
+  }, [requiredKey, missing.length, loadResources, name]);
 
   if (missing.length > 0 && loading) {
     return <LoadingScreen mode="page" message={`Loading ${name || 'module'} data...`} />;
@@ -183,6 +185,35 @@ export default function App() {
   // their ids stop existing -> "No Payment matches the given query".
   const billThroughRef = useRef(null);
 
+  // Single payments loader. Every payments read makes the backend re-sync rent invoices and the
+  // client then walks every page, so overlapping reads are very expensive and can overwrite each
+  // other. This (1) shares one in-flight request per bill_through value, and (2) only lets the
+  // newest request update `pays` (a slower, older response is dropped).
+  const paySeqRef = useRef(0);
+  const payFlightRef = useRef({ key: null, promise: null });
+  const [payError, setPayError] = useState(null);
+  const fetchPayments = useCallback((through) => {
+    const key = through || '';
+    const cur = payFlightRef.current;
+    if (cur.promise && cur.key === key) return cur.promise;
+    const seq = ++paySeqRef.current;
+    const params = { page_size: 1000, ...(through ? { bill_through: through } : {}) };
+    const p = api.getPayments(params)
+      .then(val => {
+        if (seq === paySeqRef.current) { setPays(val || []); setPayError(null); }
+        return val || [];
+      })
+      .catch(err => {
+        if (seq === paySeqRef.current) setPayError('Could not load receivables. Please retry.');
+        throw err;
+      })
+      .finally(() => {
+        if (payFlightRef.current.promise === p) payFlightRef.current = { key: null, promise: null };
+      });
+    payFlightRef.current = { key, promise: p };
+    return p;
+  }, []);
+
   // ─── ON-DEMAND RESOURCE LOADER ─────────────────────────────────────────────
   const loadResources = useCallback(async (keys, force = false) => {
     // Skip anything this user's designation can't read - it would only 403.
@@ -221,10 +252,7 @@ export default function App() {
             const val = await api.getTenants();
             setTens(val || []);
           } else if (key === 'payments') {
-            const val = await api.getPayments(
-              billThroughRef.current ? { bill_through: billThroughRef.current } : undefined
-            );
-            setPays(val || []);
+            await fetchPayments(billThroughRef.current);
           } else if (key === 'expenses') {
             const val = await api.getExpenses();
             setExps(val || []);
@@ -272,7 +300,10 @@ export default function App() {
     } else if (m === 'addTenant' || m === 'editTenant' || m === 'shiftRoom') {
       loadResources(['meta', 'rooms', 'tenants'], true);
     } else if (m === 'recordByRoom' || m === 'recordPayment' || m === 'recordTenantRent') {
-      loadResources(['rooms', 'tenants', 'payments'], true);
+      // 'payments' is NOT re-fetched here: the page already has the rows, handleRecordPayment retries
+      // on a 404, and each extra payments read re-syncs the schedule and invalidates ids.
+      // Load payments only if they were never loaded (e.g. modal opened from another page).
+      loadResources(loadedKeysRef.current.has('payments') ? ['rooms', 'tenants'] : ['rooms', 'tenants', 'payments'], true);
     } else if (m === 'addExpense') {
       loadResources(['meta', 'rooms', 'tenants', 'expenses'], true);
     } else if (m === 'addCustomIncome') {
@@ -373,10 +404,9 @@ export default function App() {
     try {
       // Every payments read makes the backend (re)sync rent invoices. Wait for
       // a payments load that is already running instead of racing it.
-      const running = inFlightRef.current.get('payments');
-      if (running) { try { await running; } catch { /* ignore - we re-fetch below */ } }
-      const val = await api.getPayments({ bill_through: dateStr });
-      setPays(val || []);
+      const running = payFlightRef.current;
+      if (running.promise && running.key !== dateStr) { try { await running.promise; } catch { /* ignore - we re-fetch below */ } }
+      await fetchPayments(dateStr);
     } catch (err) {
       console.error('Failed to extend rent schedule:', err);
     }
@@ -395,15 +425,7 @@ export default function App() {
 
   // One shared re-fetch, so several invoices recorded together (one 404 each)
   // don't each regenerate the rows again and invalidate each other's new ids.
-  const payRefreshRef = useRef(null);
-  const refreshPaymentsOnce = () => {
-    if (!payRefreshRef.current) {
-      payRefreshRef.current = api
-        .getPayments(billThroughRef.current ? { bill_through: billThroughRef.current } : undefined)
-        .finally(() => { payRefreshRef.current = null; });
-    }
-    return payRefreshRef.current;
-  };
+  const refreshPaymentsOnce = () => fetchPayments(billThroughRef.current);
 
   const handleRecordPayment = async (payId, tx) => {
     setActionError(null);
@@ -416,7 +438,6 @@ export default function App() {
         const was = payMetaRef.current.get(payId);
         if (err?.response?.status !== 404 || !was) throw err;
         const fresh = await refreshPaymentsOnce();
-        setPays(fresh || []);
         const match = (fresh || []).find(p => p.ten === was.ten && p.due === was.due && p.type === was.type);
         if (!match) throw err;
         id = match.id;
@@ -856,7 +877,7 @@ export default function App() {
                     loadResources={loadResources}
                     name="Receivables"
                   >
-                    <Receivables pays={pays} tens={tens} rooms={rooms} properties={properties} customIncome={customIncome} user={user} meta={meta} setMod={setMod} onDeletePayment={handleDeletePayment} onDeleteCustomIncome={handleDeleteCustomIncome} onSyncPaymentsThrough={handleSyncPaymentsThrough}/>
+                    <Receivables pays={pays} tens={tens} rooms={rooms} properties={properties} customIncome={customIncome} user={user} meta={meta} setMod={setMod} onDeletePayment={handleDeletePayment} onDeleteCustomIncome={handleDeleteCustomIncome} onSyncPaymentsThrough={handleSyncPaymentsThrough} payError={payError} onRetryPayments={() => fetchPayments(billThroughRef.current).catch(() => {})}/>
                   </DataBoundary>
                 }
               />

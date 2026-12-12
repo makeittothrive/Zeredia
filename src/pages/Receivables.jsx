@@ -6,7 +6,7 @@ import { Badge, St, MethodTag, Spinner, ErrorMsg, EmptyState, DeleteBtn } from '
 import * as api from '../api/index.js';
 import { can } from '../utils/permissions.js';
 
-export default function Receivables({ pays = [], tens = [], rooms = [], properties = [], customIncome = [], user, meta, setMod, onDeletePayment, onDeleteCustomIncome, onSyncPaymentsThrough }) {
+export default function Receivables({ pays = [], tens = [], rooms = [], properties = [], customIncome = [], user, meta, setMod, onDeletePayment, onDeleteCustomIncome, onSyncPaymentsThrough, payError, onRetryPayments }) {
   const [typeF, setTypeF] = useState("all");
   const [stF, setStF] = useState("all");
   const [propF, setPropF] = useState("all");
@@ -436,6 +436,7 @@ export default function Receivables({ pays = [], tens = [], rooms = [], properti
 
       {loadingSummary && <Spinner/>}
       {summaryError && <ErrorMsg msg={summaryError} onRetry={fetchSummary}/>}
+      {payError && <ErrorMsg msg={payError} onRetry={onRetryPayments}/>}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 14, marginBottom: 20 }}>
         <St icon={CheckCircle} label="Total Collected" value={totColl == null ? "…" : AED(totColl)} sub={dateRangeActive ? "Rent + Advance + Custom · selected range" : "Rent + Advance + Custom"} col={T.g}/>

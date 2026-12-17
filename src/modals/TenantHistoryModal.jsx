@@ -103,7 +103,7 @@ export default function TenantHistoryModal({ tenant, user, meta, onClose }) {
 
         <Grid rows={[
           ['Agreed Rent', isSA ? AED(d.br) : RESTRICTED],
-          ['Advance', isSA ? AED(d.adv) : RESTRICTED],
+          ['Advance', isSA ? AED(d.advRecv) : RESTRICTED],
           ...(isSA && disc > 0 ? [['Base Discount', AED(disc), '#EC4899']] : []),
           ...(isSA && d.financials ? [
             ['Total Billed', AED(d.financials.totalBilled)],

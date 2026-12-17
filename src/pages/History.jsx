@@ -258,7 +258,7 @@ export default function History({ properties = [], user, meta }) {
                       </td>
                       <td style={{ ...s.td, fontSize: 12 }}>{fmtStay(t.stay_days)}</td>
                       <td style={{ ...s.td, fontWeight: 700, fontSize: 13 }}>{canFin ? AED(t.br) : <RD/>}</td>
-                      <td style={{ ...s.td, fontWeight: 700, color: T.gold, fontSize: 13 }}>{canFin ? AED(t.adv) : <RD/>}</td>
+                      <td style={{ ...s.td, fontWeight: 700, color: T.gold, fontSize: 13 }}>{canFin ? AED(t.advRecv) : <RD/>}</td>
                       <td style={{ ...s.td, fontWeight: 700, fontSize: 13, color: t.advRet > 0 ? T.r : T.muted }}>
                         {canFin ? (t.advRet > 0 ? AED(t.advRet) : '—') : <RD/>}
                       </td>
